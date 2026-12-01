@@ -397,6 +397,15 @@ class SyncSession(models.Model):
         ordering = ["-started_at"]
         indexes = [
             models.Index(fields=["machine_id", "completed_at"]),
+            # The machine page reads a machine's 50 most recent sessions. With
+            # only single-column indexes, Postgres tends to walk started_at
+            # backwards across the whole table filtering on machine_id, which
+            # times out once the table is large. This index serves the query
+            # directly: seek to the machine, read 50 entries, stop.
+            models.Index(
+                fields=["machine_id", "-started_at"],
+                name="syncsession_machine_recent_idx",
+            ),
             # The dashboard counts sessions that never reached postflight and
             # were never superseded. SyncSession grows by one row per machine
             # per sync forever, so without a partial index that count is a full
